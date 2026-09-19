@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order History</title>
+
+<style>
+* { box-sizing: border-box; font-family: "Segoe UI", Arial; }
+
+body {
+  margin: 0;
+  background: linear-gradient(to bottom, #F5F3EF, #EDE7DC);
+  display: flex;
+  justify-content: center;
+}
+
+/* APP */
+.app {
+  width: 100%;
+  max-width: 420px;
+  min-height: 100vh;
+}
+
+/* HEADER */
+.header {
+  padding: 20px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #3E2C23;
+}
+
+/* ORDER LIST */
+.container {
+  padding-bottom: 140px;
+}
+
+/* ORDER CARD */
+.orderCard {
+  background: #FFFDF9;
+  margin: 15px;
+  padding: 15px;
+  border-radius: 20px;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.08);
+}
+
+/* ORDER HEADER */
+.orderHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.orderId {
+  font-weight: bold;
+}
+
+.status {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 15px;
+  background: #E8E2D3;
+}
+
+/* PRODUCT */
+.product {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.product img {
+  width: 55px;
+  height: 55px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.productDetail {
+  margin-left: 10px;
+  font-size: 13px;
+}
+
+/* TIMELINE */
+.timeline {
+  margin-top: 12px;
+}
+
+.step {
+  font-size: 13px;
+  padding: 6px;
+  border-radius: 8px;
+  margin-top: 5px;
+  background: #E8E2D3;
+}
+
+.step.active {
+  background: #8B5E3C;
+  color: white;
+  font-weight: bold;
+}
+
+/* EMPTY */
+.empty {
+  text-align: center;
+  margin-top: 50px;
+  color: #777;
+}
+
+/* TABBAR */
+.tabbar {
+  position: fixed;
+  bottom: 10px;
+  width: 92%;
+  max-width: 400px;
+  height: 75px;
+  background: #FFFDF9;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border-radius: 30px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.tab {
+  text-align: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.tab.active {
+  color: #fff;
+  background: #8B5E3C;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="header">📄 ประวัติคำสั่งซื้อ</div>
+
+<div class="container" id="orderList"></div>
+
+<!-- TABBAR -->
+<div class="tabbar">
+  <div class="tab" onclick="go('home.html')">🏠 Home</div>
+  <div class="tab" onclick="go('cart.html')">🛒 Cart</div>
+  <div class="tab active">📄 Orders</div>
+  <div class="tab" onclick="go('profile.html')">👤 Profile</div>
+</div>
+
+</div>
+
+<script>
+
+let orders = [];
+let lastOrdersJson = "";
+
+const steps = [
+  "กำลังเตรียม",
+  "เสร็จแล้ว",
+  "กำลังจัดส่ง",
+  "เสร็จสิ้น"
+];
+
+// map status → index
+function getStatusIndex(status){
+  return steps.indexOf(status);
+}
+
+// โหลด order จาก DB
+async function loadOrders(){
+
+  const user_id = localStorage.getItem("user_id");
+
+  if(!user_id){
+    document.getElementById("orderList").innerHTML = "<div class='empty'>กรุณา login</div>";
+    return;
+  }
+
+  try{
+    const res = await fetch(`../db/get_orders.php?user_id=${user_id}`);
+    const data = await res.json();
+    
+    // 🔥 ป้องกัน Re-render หากข้อมูลไม่มีการเปลี่ยนแปลง
+    const currentJson = JSON.stringify(data);
+    if(currentJson !== lastOrdersJson){
+      orders = data;
+      lastOrdersJson = currentJson;
+      render();
+    }
+
+  }catch(err){
+    console.error(err);
+  }
+}
+
+// 🔥 กดจบคำสั่งซื้อ
+async function finishOrder(order_id){
+
+  if(!confirm("ยืนยันรับสินค้าแล้วใช่ไหม?")) return;
+
+  try{
+    const res = await fetch("../db/finish_order.php", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ order_id: order_id })
+    });
+
+    const data = await res.json();
+
+    if(data.status === "success"){
+      lastOrdersJson = "";
+      loadOrders();
+    } else {
+      alert(data.message || "เกิดข้อผิดพลาด");
+    }
+
+  }catch(err){
+    console.error(err);
+  }
+}
+
+// render
+function render(){
+
+  const container = document.getElementById("orderList");
+
+  if(!Array.isArray(orders) || orders.length === 0){
+    container.innerHTML = `<div class="empty">ยังไม่มีประวัติคำสั่งซื้อ</div>`;
+    return;
+  }
+
+  container.innerHTML = "";
+
+  // 🔥 แยก order
+  const activeOrders = orders.filter(o => !o.completed || o.completed == 0);
+  const historyOrders = orders.filter(o => o.completed == 1);
+
+  // ====================
+  // 🟡 กำลังดำเนินการ
+  // ====================
+  if(activeOrders.length > 0){
+    container.innerHTML += `<div class="header">🟡 กำลังดำเนินการ</div>`;
+  }
+
+  activeOrders.forEach(order => {
+
+    let productHTML = "";
+
+    (order.items || []).forEach(item => {
+      const cleanImg = (item.image || "").replace(/^(\.\.\/)?(images\/)?/, "");
+      const imgSrc = cleanImg ? "../images/" + cleanImg : "../images/no-image.png";
+      productHTML += `
+        <div class="product">
+          <img src="${imgSrc}" onerror="this.src='../images/no-image.png'">
+          <div class="productDetail">
+            ${item.name} x ${item.quantity}
+          </div>
+        </div>
+      `;
+    });
+
+    const statusIndex = getStatusIndex(order.status);
+
+    let timelineHTML = "";
+
+    steps.forEach((step, index) => {
+      const active = index <= statusIndex ? "active" : "";
+      timelineHTML += `<div class="step ${active}">📍 ${step}</div>`;
+    });
+
+    // 🔥 ปุ่มจบคำสั่งซื้อ
+    let finishBtn = "";
+    if(order.status === "เสร็จสิ้น"){
+      finishBtn = `
+        <button onclick="finishOrder(${order.id})" style="
+          margin-top:10px;
+          width:100%;
+          padding:10px;
+          border:none;
+          border-radius:10px;
+          background:#8B5E3C;
+          color:white;
+          font-weight:bold;
+          cursor:pointer;
+        ">
+          ✔ ยืนยันรับสินค้า
+        </button>
+      `;
+    }
+
+    container.innerHTML += `
+      <div class="orderCard">
+
+        <div class="orderHeader">
+          <div class="orderId">Order #${order.id}</div>
+          <div class="status">${order.status}</div>
+        </div>
+
+        ${productHTML}
+
+        <div class="timeline">
+          ${timelineHTML}
+        </div>
+
+        ${finishBtn}
+
+      </div>
+    `;
+  });
+
+  // ====================
+  // ⚪ ประวัติ
+  // ====================
+  if(historyOrders.length > 0){
+    container.innerHTML += `<div class="header">📄 ประวัติคำสั่งซื้อ</div>`;
+  }
+
+  historyOrders.forEach(order => {
+
+    let productHTML = "";
+
+    (order.items || []).forEach(item => {
+      const cleanImg = (item.image || "").replace(/^(\.\.\/)?(images\/)?/, "");
+      const imgSrc = cleanImg ? "../images/" + cleanImg : "../images/no-image.png";
+      productHTML += `
+        <div class="product">
+          <img src="${imgSrc}" onerror="this.src='../images/no-image.png'">
+          <div class="productDetail">
+            ${item.name} x ${item.quantity}
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML += `
+      <div class="orderCard">
+
+        <div class="orderHeader">
+          <div class="orderId">Order #${order.id}</div>
+          <div class="status">เสร็จสมบูรณ์</div>
+        </div>
+
+        ${productHTML}
+
+      </div>
+    `;
+  });
+
+}
+
+// 🔥 realtime เฉพาะที่ยังไม่ completed
+setInterval(loadOrders, 3000);
+
+// nav
+function go(page){
+  window.location.href = page;
+}
+
+// start
+loadOrders();
+
+</script> 
+
+</body>
+</html>

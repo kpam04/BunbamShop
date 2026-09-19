@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Home</title>
+
+<style>
+* { box-sizing: border-box; font-family: "Segoe UI", Arial; }
+
+body {
+  margin: 0;
+  background: linear-gradient(to bottom, #F5F3EF, #EDE7DC);
+  display: flex;
+  justify-content: center;
+}
+
+/* APP FRAME */
+.app {
+  width: 100%;
+  max-width: 420px;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* HEADER */
+.header { padding: 20px; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+}
+
+.logo { width: 90px; }
+
+.text { margin-left: 10px; }
+
+.greeting { font-size: 13px; color: #7a6a58; }
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #3E2C23;
+}
+
+/* SEARCH */
+.search {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  background: #E8E2D3;
+  border-radius: 25px;
+  padding: 10px 15px;
+}
+
+.search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  margin-left: 8px;
+}
+
+/* PRODUCT */
+.container { padding-bottom: 130px; }
+
+.card {
+  display: flex;
+  background: #FFFDF9;
+  margin: 12px 15px;
+  padding: 12px;
+  border-radius: 20px;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+  align-items: center;
+}
+
+.card img {
+  width: 95px;
+  height: 95px;
+  border-radius: 15px;
+  object-fit: cover;
+}
+
+.detail { flex: 1; margin-left: 12px; }
+
+.name { font-weight: bold; font-size: 15px; }
+
+.price { color: #8B5E3C; font-weight: bold; margin: 4px 0; }
+
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* QTY */
+.qty {
+  display: flex;
+  align-items: center;
+}
+
+.qty button {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: #E8E2D3;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.qty span {
+  margin: 0 8px;
+  font-weight: bold;
+}
+
+/* ADD BUTTON */
+.add {
+  background: #8B5E3C;
+  color: white;
+  border: none;
+  padding: 7px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.add:hover {
+  background: #6f472c;
+}
+
+/* TAB BAR */
+.tabbar {
+  position: fixed;
+  bottom: 10px;
+  width: 92%;
+  max-width: 400px;
+  height: 75px;
+  background: #FFFDF9;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border-radius: 30px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.tab {
+  text-align: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.tab.active {
+  color: #fff;
+  background: #8B5E3C;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<!-- HEADER -->
+<div class="header">
+
+  <div class="topbar">
+    <img src="../images/logo.png" class="logo">
+    <div class="text">
+      <div class="greeting">Welcome 👋</div>
+      <div class="title">Bunbam Bakery</div>
+    </div>
+  </div>
+
+  <div id="adminBanner" style="display:none; margin-top:10px;">
+    <button onclick="window.location.href='../admin/admin_products.php'" style="width:100%; padding:8px; background:#3E2C23; color:#fff; border:none; border-radius:15px; font-weight:bold; cursor:pointer;">
+      ⚙️ เข้าสู่ระบบแอดมิน (Admin Panel)
+    </button>
+  </div>
+
+  <div class="search">
+    🔍
+    <input type="text" id="search" placeholder="ค้นหาเมนู..." onkeyup="filterProducts()">
+  </div>
+
+</div>
+
+<!-- PRODUCT -->
+<div class="container" id="productList"></div>
+
+<!-- TAB BAR -->
+<div class="tabbar">
+  <div class="tab active">🏠 Home</div>
+  <div class="tab" onclick="goPage('cart.html')">🛒 Cart</div>
+  <div class="tab" onclick="go('OrderTracking.html')">📄 Orders</div>  
+  <div class="tab" onclick="go('profile.html')">👤 Profile</div>
+</div>
+
+</div>
+
+<script>
+let products = [];
+let quantities = {};
+
+// เช็ค Admin
+if(localStorage.getItem("role") === "admin"){
+  document.addEventListener("DOMContentLoaded", () => {
+    const banner = document.getElementById("adminBanner");
+    if(banner) banner.style.display = "block";
+  });
+}
+
+// 🔥 โหลดจาก DB
+async function loadProducts() {
+  try {
+    const res = await fetch("../db/get_products.php");
+    products = await res.json();
+
+    render(products);
+  } catch (err) {
+    console.error(err);
+    alert("โหลดสินค้าไม่สำเร็จ");
+  }
+}
+
+// render
+function render(list) {
+  const container = document.getElementById("productList");
+  container.innerHTML = "";
+
+  if(!Array.isArray(list) || list.length === 0){
+    container.innerHTML = `<div style="text-align:center; padding:40px; color:#777;">ยังไม่มีรายการสินค้า</div>`;
+    return;
+  }
+
+  list.forEach(item => {
+    const qty = quantities[item.id] || 1;
+    const imgName = (item.image || "").replace(/^images\//, "");
+
+    container.innerHTML += `
+      <div class="card">
+        <img src="../images/${imgName}" 
+             onerror="this.src='../images/no-image.png'">
+
+        <div class="detail">
+          <div class="name">${item.name}</div>
+          <div class="price">${item.price} บาท</div>
+
+          <div class="bottom">
+            <div class="qty">
+              <button onclick="decrease(${item.id})">-</button>
+              <span id="qty-${item.id}">${qty}</span>
+              <button onclick="increase(${item.id})">+</button>
+            </div>
+
+            <button class="add" onclick="addToCart(${item.id})">
+              เพิ่ม
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+// qty
+function increase(id){
+  quantities[id] = (quantities[id] || 1) + 1;
+  document.getElementById("qty-"+id).innerText = quantities[id];
+}
+
+function decrease(id){
+  quantities[id] = (quantities[id] > 1) ? quantities[id] - 1 : 1;
+  document.getElementById("qty-"+id).innerText = quantities[id];
+}
+
+// search
+function filterProducts(){
+  const text = document.getElementById("search").value.toLowerCase();
+  const filtered = products.filter(p =>
+    p.name.toLowerCase().includes(text)
+  );
+  render(filtered);
+}
+
+// 🛒 เพิ่มลง cart
+function addToCart(id){
+
+  const product = products.find(p => p.id == id);
+  const qty = quantities[id] || 1;
+
+  let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+  let exist = cart.find(item => item.id == id);
+
+  const cleanImage = (product.image || "").replace(/^images\//, "");
+
+  if(exist){
+    exist.quantity += qty;
+  }else{
+    cart.push({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image: cleanImage,
+      quantity: qty
+    });
+  }
+
+  localStorage.setItem("cart", JSON.stringify(cart));
+
+  alert("เพิ่มสินค้าแล้ว 🛒");
+}
+
+// navigation
+function goPage(page){
+  window.location.href = page;
+}
+
+function go(page){
+  window.location.href = page;
+}
+
+// 🚀 เริ่มโหลด
+loadProducts();
+</script>
+
+</body>
+</html>

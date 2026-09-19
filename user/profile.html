@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profile</title>
+
+<style>
+* { box-sizing: border-box; font-family: "Segoe UI", Arial; }
+
+body {
+  margin: 0;
+  background: linear-gradient(to bottom, #F5F3EF, #EDE7DC);
+  display: flex;
+  justify-content: center;
+}
+
+.app {
+  width: 100%;
+  max-width: 420px;
+  min-height: 100vh;
+}
+
+.spacer { height: 20px; }
+
+.userSection {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.avatar {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: #E8E2D3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 50px;
+  margin: auto;
+}
+
+.username {
+  margin-top: 10px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #3E2C23;
+}
+
+.card {
+  background: #FFFDF9;
+  margin: 25px 20px;
+  border-radius: 25px;
+  padding: 25px;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.08);
+}
+
+.infoRow { margin-bottom: 18px; }
+
+.label { font-size: 13px; color: #888; }
+
+.value {
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 3px;
+  color: #3E2C23;
+}
+
+.logout {
+  width: 60%;
+  margin: 20px auto 100px;
+  padding: 14px;
+  border-radius: 25px;
+  background: #8B5E3C;
+  color: white;
+  text-align: center;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.logout:hover { background: #6f472c; }
+
+.tabbar {
+  position: fixed;
+  bottom: 10px;
+  width: 92%;
+  max-width: 400px;
+  height: 75px;
+  background: #FFFDF9;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border-radius: 30px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.tab {
+  text-align: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.tab.active {
+  color: #fff;
+  background: #8B5E3C;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="spacer"></div>
+
+<div class="userSection">
+  <div class="avatar">👤</div>
+  <div class="username" id="name">-</div>
+</div>
+
+<div class="card">
+
+  <div class="infoRow">
+    <div class="label">Email</div>
+    <div class="value" id="email">-</div>
+  </div>
+
+  <div class="infoRow">
+    <div class="label">ชื่อผู้ใช้</div>
+    <div class="value" id="username">-</div>
+  </div>
+
+  <div class="infoRow">
+    <div class="label">บ้านเลขที่</div>
+    <div class="value" id="houseNumber">-</div>
+  </div>
+
+  <div class="infoRow">
+    <div class="label">ซอย</div>
+    <div class="value" id="alley">-</div>
+  </div>
+
+  <div class="infoRow">
+    <div class="label">เบอร์โทร</div>
+    <div class="value" id="phone">-</div>
+  </div>
+
+</div>
+
+<div id="adminBtn" style="display:none; width:60%; margin:10px auto 0; text-align:center;">
+  <button onclick="window.location.href='../admin/admin_products.php'" style="width:100%; padding:12px; border-radius:25px; background:#3E2C23; color:white; font-weight:bold; border:none; cursor:pointer;">
+    ⚙️ Admin Panel
+  </button>
+</div>
+
+<div class="logout" onclick="logout()">Log out</div>
+
+<div class="tabbar">
+  <div class="tab" onclick="go('home.html')">🏠 Home</div>
+  <div class="tab" onclick="go('cart.html')">🛒 Cart</div>
+  <div class="tab" onclick="go('OrderTracking.html')">📄 Orders</div>
+  <div class="tab active">👤 Profile</div>
+</div>
+
+</div>
+
+<script>
+async function loadProfile(){
+
+  if(localStorage.getItem("role") === "admin"){
+    const btn = document.getElementById("adminBtn");
+    if(btn) btn.style.display = "block";
+  }
+
+  const user_id = localStorage.getItem("user_id");
+
+  console.log("DEBUG user_id =", user_id);
+
+  // ❗ ถ้าไม่มี user_id
+  if(!user_id){
+    alert("ยังไม่ได้ login หรือ session หาย");
+    return;
+  }
+
+  try {
+
+    const res = await fetch(`../db/get_profile.php?user_id=${user_id}`);
+
+    console.log("HTTP STATUS:", res.status);
+
+    const text = await res.text();
+    console.log("RAW RESPONSE:", text);
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch(e){
+      console.error("❌ JSON parse error:", text);
+      alert("API ไม่ได้ส่ง JSON");
+      return;
+    }
+
+    console.log("PARSED DATA:", data);
+
+    if(data.status === "success"){
+
+      const user = data.user;
+
+      console.log("USER DATA:", user);
+
+      document.getElementById("email").innerText = user.email ?? "-";
+      document.getElementById("username").innerText = user.username ?? "-";
+      document.getElementById("name").innerText = user.username ?? "-";
+      document.getElementById("houseNumber").innerText = user.house_number ?? "-";
+      document.getElementById("alley").innerText = user.alley ?? "-";
+      document.getElementById("phone").innerText = user.phone ?? "-";
+
+    } else {
+      alert(data.message || "โหลดข้อมูลไม่สำเร็จ");
+    }
+
+  } catch(err){
+    console.error("❌ FETCH ERROR:", err);
+    alert("เชื่อมต่อ server ไม่ได้");
+  }
+}
+
+// logout
+function logout(){
+  localStorage.removeItem("user_id");
+  localStorage.removeItem("username");
+  window.location.href = "login.html";
+}
+
+// nav
+function go(page){
+  window.location.href = page;
+}
+
+// 🚀 โหลดหน้า
+window.onload = loadProfile;
+</script>
+
+</body>
+</html>
